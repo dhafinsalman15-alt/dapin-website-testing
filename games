@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Questions: Connection Game</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex; justify-content: center; align-items: center; padding: 20px; color: #fff;
+        }
+        .container { text-align: center; max-width: 600px; width: 100%; }
+        .screen {
+            background: rgba(255, 255, 255, 0.05); padding: 40px; border-radius: 20px;
+            backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .full-title { font-size: 1.7rem; margin-bottom: 30px; color: #4ecca3; line-height: 1.4; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 8px; font-size: 0.9rem; color: #a2a8d3; }
+        input {
+            width: 100%; padding: 15px; border-radius: 12px; border: 1px solid #4ecca3;
+            background: rgba(0,0,0,0.3); color: white; font-size: 1.1rem;
+        }
+        .question-card {
+            background: white; padding: 60px 40px; border-radius: 24px;
+            min-height: 450px; display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .question-text { 
+            color: #000 !important; font-size: 1.7rem; font-weight: 500; line-height: 1.5; 
+            flex-grow: 1; display: flex; align-items: center; justify-content: center; 
+        }
+        .question-number { color: #666; font-size: 1rem; margin-bottom: 15px; font-weight: bold; }
+        
+        .turn-indicator { font-size: 1.3rem; font-weight: bold; padding: 12px 35px; border-radius: 50px; margin-bottom: 30px; display: inline-block; color: #1a1a2e; }
+        .p1-turn { background: #ff75a0; color: white; } 
+        .p2-turn { background: #4ecca3; color: #1a1a2e; } 
+
+        .nav-button, .play-button { 
+            background: #4ecca3; color: #1a1a2e; border: none; padding: 20px 50px; 
+            font-size: 1.3rem; border-radius: 60px; cursor: pointer; font-weight: bold; transition: 0.3s;
+        }
+        .nav-button:hover, .play-button:hover { transform: scale(1.05); }
+        .nav-button:disabled { background: #555; cursor: not-allowed; color: #888; }
+        
+        .restart-button { 
+            background: transparent; border: 1px solid #4ecca3; color: #4ecca3; 
+            width: 100%; margin-top: 30px; padding: 15px; font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="inputScreen" class="screen">
+            <h1 class="full-title">Deep Questions to Ask Anyone You Want to Know Better</h1>
+            <div class="input-group"><label>First Player Name</label><input type="text" id="player1" placeholder="Enter name..."></div>
+            <div class="input-group"><label>Second Player Name</label><input type="text" id="player2" placeholder="Enter name..."></div>
+            <button class="play-button" onclick="setupGame()">Continue</button>
+        </div>
+
+        <div id="titleScreen" class="screen" style="display:none;">
+            <h1 id="welcomeText">Connection Game</h1>
+            <p style="margin-bottom: 30px; color: #a2a8d3;">   </p>
+            <button class="play-button" onclick="startGame()">▶ Start Playing</button>
+        </div>
+
+        <div id="gameScreen" style="display:none;">
+            <div id="turnIndicator" class="turn-indicator"></div>
+            <div class="question-card">
+                <div>
+                    <div class="question-number" id="questionNumber"></div>
+                    <div class="question-text" id="questionText"></div>
+                </div>
+                <div class="navigation">
+                    <button class="nav-button" id="prevButton" onclick="previousQuestion()" disabled>Prev</button>
+                    <button class="nav-button" id="nextButton" onclick="nextQuestion()">Next</button>
+                </div>
+            </div>
+            <button class="nav-button restart-button" onclick="restartGame()">Restart Setup</button>
+        </div>
+
+        <div id="endScreen" class="screen" style="display:none;">
+            <h2>🎉 Session Complete</h2>
+            <p style="margin: 20px 0 40px; color: #a2a8d3;"> </p>
+            <button class="play-button" onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        let p1 = "Player 1"; let p2 = "Player 2";
+        const questions = [
+            "If we could start a new tradition together, what would you want it to be?",
+            "What is one thing about my personality that caught you by surprise?",
+            "What is a secret you've been keeping that you think it's finally time to share?",
+            "What is the best compliment you've ever received by someone that wasn't just about your physical appearance?",
+            "What is one small habit of mine that you find most interesting or unique?",
+            "What’s a quality in me that you find most grounding or meaningful?",
+            "How do you know when you can truly trust someone with your heart?",
+            "What is something you’ve wished I would do, but you just haven't found the right moment to say it yet?",
+            "If we could disappear for a day with no phones, what is the first thing you'd want to do?",
+            "What do you appreciate most about the way I treat you?",
+            "What is a dream or ambition you haven't told many people about yet?",
+            "Is there something you're genuinely curious about me but have been hesitant to ask?",
+            "What is one personal victory you've had lately that you're proud of?",
+            "What is the biggest 'green flag' that makes you want to get closer to someone?",
+            "What is something I can do to make you feel more supported in your journey?"
+        ];
+
+        let currentQuestion = 0;
+
+        function setupGame() { 
+            p1 = document.getElementById('player1').value || "Player 1"; 
+            p2 = document.getElementById('player2').value || "Player 2"; 
+            document.getElementById('inputScreen').style.display = 'none'; 
+            document.getElementById('titleScreen').style.display = 'block'; 
+            document.getElementById('welcomeText').textContent = `${p1} & ${p2}`; 
+        }
+
+        function startGame() { 
+            document.getElementById('titleScreen').style.display = 'none'; 
+            document.getElementById('gameScreen').style.display = 'block'; 
+            currentQuestion = 0; 
+            showQuestion(); 
+        }
+
+        function showQuestion() {
+            const ind = document.getElementById('turnIndicator');
+            
+            // Langkah 11-15 (index 10-14) dikunci ke Player 2
+            if (currentQuestion >= 10 && currentQuestion <= 14) {
+                ind.textContent = p2;
+                ind.className = "turn-indicator p2-turn";
+            } else {
+                if (currentQuestion % 2 === 0) { 
+                    ind.textContent = p1; 
+                    ind.className = "turn-indicator p1-turn"; 
+                } else { 
+                    ind.textContent = p2; 
+                    ind.className = "turn-indicator p2-turn"; 
+                }
+            }
+
+            document.getElementById('questionNumber').textContent = `Step ${currentQuestion + 1} of ${questions.length}`;
+            document.getElementById('questionText').textContent = questions[currentQuestion];
+            document.getElementById('prevButton').disabled = currentQuestion === 0;
+            document.getElementById('nextButton').textContent = currentQuestion === (questions.length - 1) ? 'Finish ✓' : 'Next';
+        }
+
+        function nextQuestion() { 
+            if (currentQuestion < (questions.length - 1)) { currentQuestion++; showQuestion(); } 
+            else { 
+                document.getElementById('gameScreen').style.display = 'none'; 
+                document.getElementById('endScreen').style.display = 'block'; 
+            } 
+        }
+        
+        function previousQuestion() { if (currentQuestion > 0) { currentQuestion--; showQuestion(); } }
+        
+        function restartGame() { 
+            document.getElementById('endScreen').style.display = 'none'; 
+            document.getElementById('gameScreen').style.display = 'none'; 
+            document.getElementById('inputScreen').style.display = 'block'; 
+        }
+    </script>
+</body>
+</html>
